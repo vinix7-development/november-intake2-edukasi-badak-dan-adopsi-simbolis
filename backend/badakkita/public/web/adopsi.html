@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadakKita - Adopsi Simbolis</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="situs">
+    <h1>BadakKita</h1>
+    <p>Edukasi dan adopsi simbolis konservasi badak Indonesia</p>
+</header>
+<nav class="utama">
+    <a href="index.html">Beranda</a>
+    <a href="edukasi.html">Edukasi</a>
+    <a href="relokasi.html">Relokasi</a>
+    <a href="adopsi.html" aria-current="page">Adopsi</a>
+    <a href="checkout.html">Masuk &amp; Adopsi</a>
+    <a href="sertifikat.html">Verifikasi</a>
+</nav>
+<main>
+    <h2>Pilih badak</h2>
+    <div id="badak" class="grid"></div>
+
+    <h2>Paket adopsi</h2>
+    <div id="paket" class="grid"></div>
+
+    <p class="catatan-ajar">
+        Halaman ini hanya membaca: <code>GET /api/v1/rhinos</code> dan
+        <code>GET /api/v1/adoption-packages</code>. Pilihan dibawa ke halaman
+        berikutnya lewat query string, bukan disimpan di server.
+    </p>
+</main>
+<footer class="situs">Adopsi bersifat simbolis. Tidak ada kepemilikan atau kunjungan fisik.</footer>
+
+<script src="assets/api.js"></script>
+<script>
+var pilihan = { rhino: null, package: null };
+
+async function muatBadak() {
+    var el = document.querySelector('#badak');
+    var ui = Api.state(el);
+    ui.loading();
+
+    try {
+        var res = await Api.get('/rhinos');
+
+        if (!res.data || !res.data.length) {
+            return ui.empty('Belum ada badak yang tersedia untuk diadopsi.');
+        }
+
+        el.innerHTML = res.data.map(function (b) {
+            var spesies = b.species ? b.species.name : '-';
+
+            return '<article class="kartu">' +
+                '<h3>' + Api.escapeHtml(b.name) + '</h3>' +
+                '<p class="meta">' + Api.escapeHtml(spesies) +
+                (b.sex ? ' &middot; ' + Api.escapeHtml(b.sex) : '') +
+                (b.estimated_age ? ' &middot; sekitar ' + b.estimated_age + ' tahun' : '') +
+                '</p>' +
+                '<p>' + Api.escapeHtml(b.story || '') + '</p>' +
+                '<button class="sekunder" data-rhino="' + b.id + '">Pilih ' +
+                Api.escapeHtml(b.name) + '</button>' +
+                '</article>';
+        }).join('');
+    } catch (err) {
+        ui.error(err);
+    }
+}
+
+async function muatPaket() {
+    var el = document.querySelector('#paket');
+    var ui = Api.state(el);
+    ui.loading();
+
+    try {
+        var res = await Api.get('/adoption-packages');
+
+        if (!res.data || !res.data.length) {
+            return ui.empty('Belum ada paket aktif.');
+        }
+
+        el.innerHTML = res.data.map(function (p) {
+            var manfaat = p.benefits || [];
+
+            return '<article class="kartu">' +
+                '<h3>' + Api.escapeHtml(p.name) + '</h3>' +
+                '<p class="meta">' + Api.rupiah(p.price) + ' &middot; ' +
+                p.duration_months + ' bulan</p>' +
+                (manfaat.length
+                    ? '<p>' + manfaat.map(Api.escapeHtml).join('<br>') + '</p>'
+                    : '') +
+                '<button class="sekunder" data-package="' + p.id + '">Pilih paket ini</button>' +
+                '</article>';
+        }).join('');
+    } catch (err) {
+        ui.error(err);
+    }
+}
+
+document.addEventListener('click', function (e) {
+    var tombol = e.target.closest('button[data-rhino], button[data-package]');
+
+    if (!tombol) { return; }
+
+    if (tombol.dataset.rhino) { pilihan.rhino = tombol.dataset.rhino; }
+    if (tombol.dataset.package) { pilihan.package = tombol.dataset.package; }
+
+    if (pilihan.rhino && pilihan.package) {
+        window.location.href = 'checkout.html?rhino=' + encodeURIComponent(pilihan.rhino) +
+            '&package=' + encodeURIComponent(pilihan.package);
+        return;
+    }
+
+    tombol.textContent = 'Terpilih';
+    tombol.disabled = true;
+});
+
+muatBadak();
+muatPaket();
+</script>
+</body>
+</html>

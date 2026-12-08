@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadakKita - Verifikasi Sertifikat</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="situs">
+    <h1>BadakKita</h1>
+    <p>Edukasi dan adopsi simbolis konservasi badak Indonesia</p>
+</header>
+<nav class="utama">
+    <a href="index.html">Beranda</a>
+    <a href="edukasi.html">Edukasi</a>
+    <a href="relokasi.html">Relokasi</a>
+    <a href="adopsi.html">Adopsi</a>
+    <a href="checkout.html">Masuk &amp; Adopsi</a>
+    <a href="sertifikat.html" aria-current="page">Verifikasi</a>
+</nav>
+<main>
+    <h2>Verifikasi sertifikat</h2>
+
+    <form id="form-verifikasi" novalidate>
+        <label for="nomor">Nomor sertifikat</label>
+        <input id="nomor" name="nomor" placeholder="BK-2026-000001" autocomplete="off" required>
+        <span class="galat-field" id="galat-nomor"></span>
+        <button type="submit">Periksa</button>
+    </form>
+
+    <div id="hasil" style="margin-top:1rem"></div>
+
+    <p class="catatan-ajar">
+        Endpoint <code>GET /api/v1/certificates/{nomor}</code> menjawab <code>404</code>
+        untuk sertifikat yang tidak ada atau sudah kedaluwarsa. Perhatikan bahwa
+        404 di sini bukan kegagalan sistem, melainkan jawaban yang sah &mdash;
+        jadi harus ditampilkan sebagai hasil, bukan sebagai error merah.
+    </p>
+</main>
+<footer class="situs">Sertifikat demo: BK-2026-000001</footer>
+
+<script src="assets/api.js"></script>
+<script>
+var form = document.querySelector('#form-verifikasi');
+var elHasil = document.querySelector('#hasil');
+var elGalat = document.querySelector('#galat-nomor');
+
+form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    var nomor = document.querySelector('#nomor').value.trim();
+    elGalat.textContent = '';
+    elHasil.innerHTML = '';
+
+    // Validasi di klien itu kenyamanan, bukan keamanan.
+    if (!nomor) {
+        elGalat.textContent = 'Nomor sertifikat wajib diisi.';
+        return;
+    }
+
+    var ui = Api.state(elHasil);
+    ui.loading('Memeriksa...');
+
+    try {
+        var res = await Api.get('/certificates/' + encodeURIComponent(nomor));
+        var d = res.data;
+
+        elHasil.innerHTML = '<article class="kartu">' +
+            '<h3>Sertifikat sah</h3>' +
+            '<p class="meta">Nomor ' + Api.escapeHtml(d.number) + '</p>' +
+            '<p>Atas nama <strong>' + Api.escapeHtml(d.name) + '</strong></p>' +
+            '<p class="meta">Diterbitkan ' + Api.tanggal(d.issued_at) +
+            ' &middot; berlaku sampai ' + Api.tanggal(d.expires_at) + '</p>' +
+            '</article>';
+    } catch (err) {
+        // 404 = jawaban yang sah, bukan gangguan sistem.
+        if (err.status === 404) {
+            elHasil.innerHTML = '<p class="state state--empty">' +
+                'Sertifikat tidak ditemukan atau masa adopsinya sudah berakhir.</p>';
+            return;
+        }
+
+        ui.error(err);
+    }
+});
+</script>
+</body>
+</html>

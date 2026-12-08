@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    image: badakkita-api
+    container_name: badakkita-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Hanya frontend yang di-mount, supaya peserta bisa mengedit
+      # HTML/CSS/JS dan langsung refresh tanpa rebuild image.
+      - ./public/web:/app/public/web
+    environment:
+      APP_URL: http://localhost:8000

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadakKita - Relokasi & Perlindungan</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="situs">
+    <h1>BadakKita</h1>
+    <p>Edukasi dan adopsi simbolis konservasi badak Indonesia</p>
+</header>
+<nav class="utama">
+    <a href="index.html">Beranda</a>
+    <a href="edukasi.html">Edukasi</a>
+    <a href="relokasi.html" aria-current="page">Relokasi</a>
+    <a href="adopsi.html">Adopsi</a>
+    <a href="checkout.html">Masuk &amp; Adopsi</a>
+    <a href="sertifikat.html">Verifikasi</a>
+</nav>
+<main>
+    <h2>Program relokasi dan perlindungan</h2>
+    <div id="program"></div>
+
+    <h2>Catatan lapangan</h2>
+    <div id="catatan"></div>
+
+    <p class="catatan-ajar">
+        Satu panggilan <code>GET /api/v1/programs</code> membawa program, tahapan,
+        dan catatan lapangan sekaligus. Perhatikan: status tahap dipetakan ke warna
+        lewat atribut <code>data-status</code>, bukan ditulis ulang di tiap kartu.
+    </p>
+</main>
+<footer class="situs">Lokasi kawasan tujuan disamarkan demi keamanan dari perburuan.</footer>
+
+<script src="assets/api.js"></script>
+<script>
+var LABEL_STATUS = { completed: 'Selesai', in_progress: 'Berjalan', waiting: 'Menunggu' };
+
+async function muatProgram() {
+    var elProgram = document.querySelector('#program');
+    var elCatatan = document.querySelector('#catatan');
+    var uiProgram = Api.state(elProgram);
+    var uiCatatan = Api.state(elCatatan);
+
+    uiProgram.loading();
+    uiCatatan.loading();
+
+    try {
+        var res = await Api.get('/programs');
+
+        if (!res.data || !res.data.length) {
+            uiProgram.empty('Belum ada program yang dipublikasikan.');
+            return uiCatatan.empty('Belum ada catatan lapangan.');
+        }
+
+        var program = res.data[0];
+        var upaya = program.protection_efforts || [];
+
+        elProgram.innerHTML = '<article class="kartu">' +
+            '<h3>' + Api.escapeHtml(program.name) + '</h3>' +
+            '<p class="meta">Dari ' + Api.escapeHtml(program.origin_area || '-') +
+            ' ke ' + Api.escapeHtml(program.destination_area || '-') + '</p>' +
+            '<p>' + Api.escapeHtml(program.description) + '</p>' +
+            (upaya.length
+                ? '<p class="meta">Upaya perlindungan: ' + upaya.map(Api.escapeHtml).join(', ') + '</p>'
+                : '') +
+            '</article>' +
+            (program.stages || []).map(function (t) {
+                return '<article class="kartu">' +
+                    '<h3>' + t.order + '. ' + Api.escapeHtml(t.title) + '</h3>' +
+                    '<p class="meta"><span class="label-status" data-status="' +
+                    Api.escapeHtml(t.status) + '">' +
+                    Api.escapeHtml(LABEL_STATUS[t.status] || t.status) + '</span>' +
+                    (t.period ? ' &middot; ' + Api.escapeHtml(t.period) : '') + '</p>' +
+                    '<p>' + Api.escapeHtml(t.description || '') + '</p>' +
+                    '</article>';
+            }).join('');
+
+        var catatan = program.field_notes || [];
+
+        if (!catatan.length) {
+            return uiCatatan.empty('Belum ada catatan lapangan.');
+        }
+
+        elCatatan.innerHTML = catatan.map(function (c) {
+            return '<article class="kartu">' +
+                '<h3>' + Api.escapeHtml(c.title) + '</h3>' +
+                '<p class="meta">' + Api.tanggal(c.date) +
+                (c.team ? ' &middot; ' + Api.escapeHtml(c.team) : '') + '</p>' +
+                '<p>' + Api.escapeHtml(c.body) + '</p>' +
+                '</article>';
+        }).join('');
+    } catch (err) {
+        uiProgram.error(err);
+        uiCatatan.error(err);
+    }
+}
+
+muatProgram();
+</script>
+</body>
+</html>
