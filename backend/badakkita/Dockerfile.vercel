@@ -1,0 +1,46 @@
+# Deploy ke Vercel sebagai container-backed Function, memakai FrankenPHP.
+# Berkas ini DIDAHULUKAN oleh Vercel di atas ./Dockerfile, jadi Dockerfile
+# untuk `docker compose up` di mesin lokal tetap tidak terpengaruh.
+#
+# Catatan SQLite: databasenya dipanggang ke dalam image saat build, sudah
+# ter-migrate dan ter-seed. Jadi setiap instance langsung punya data demo
+# yang sama tanpa perlu migrasi saat start. Tulisan baru (adopsi yang dibuat
+# peserta) hanya hidup di instance itu dan hilang saat didaur ulang.
+# Cukup untuk demo, TIDAK untuk produksi.
+
+FROM dunglas/frankenphp:1-php8.4-bookworm AS base
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && install-php-extensions intl zip pdo_sqlite
+WORKDIR /app
+
+FROM base AS dependencies
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --no-autoloader
+COPY . .
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions \
+             storage/framework/views storage/logs bootstrap/cache database \
+    && composer dump-autoload --optimize --no-dev
+
+# Siapkan database demo saat build, bukan saat container start.
+# APP_KEY di sini hanya dipakai agar artisan bisa boot; kalau APP_KEY diisi
+# di Environment Variables Vercel, nilai itu yang menang saat runtime
+# (Laravel tidak menimpa variabel lingkungan yang sudah ada dengan isi .env).
+RUN cp .env.example .env \
+    && php artisan key:generate --force \
+    && : > database/database.sqlite \
+    && php artisan migrate --force --seed --no-interaction \
+    && php artisan route:cache \
+    && php artisan event:cache \
+    && php artisan view:cache
+
+FROM base AS runtime
+COPY --from=dependencies --chown=www-data:www-data /app /app
+COPY --chown=www-data:www-data Caddyfile /etc/frankenphp/Caddyfile
+RUN setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
+    && chown -R www-data:www-data /app/storage /app/bootstrap/cache /app/database
+ENV PORT=80 \
+    APP_ENV=production \
+    APP_DEBUG=false
+USER www-data
+CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
