@@ -1,0 +1,204 @@
+/* Mobile first. Tidak ada framework, tidak ada build step. */
+
+:root {
+    --hijau: #1f5c3d;
+    --hijau-muda: #e8f1ec;
+    --tanah: #7a5c3e;
+    --teks: #1d241f;
+    --teks-redup: #5d6b60;
+    --garis: #d9e2db;
+    --putih: #ffffff;
+    --merah: #a32218;
+    --kuning: #8a6d1f;
+    --spasi: 1rem;
+    --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--teks);
+    background: #f6f8f6;
+}
+
+a { color: var(--hijau); }
+
+header.situs {
+    background: var(--hijau);
+    color: var(--putih);
+    padding: var(--spasi);
+}
+
+header.situs h1 {
+    margin: 0 0 .25rem;
+    font-size: 1.25rem;
+}
+
+header.situs p {
+    margin: 0;
+    font-size: .875rem;
+    opacity: .85;
+}
+
+nav.utama {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    background: var(--putih);
+    border-bottom: 1px solid var(--garis);
+    padding: .75rem var(--spasi);
+}
+
+nav.utama a {
+    text-decoration: none;
+    font-size: .9375rem;
+    padding: .5rem .75rem;      /* target sentuh minimal nyaman di HP */
+    border-radius: var(--radius);
+    background: var(--hijau-muda);
+}
+
+nav.utama a[aria-current="page"] {
+    background: var(--hijau);
+    color: var(--putih);
+}
+
+main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: var(--spasi);
+}
+
+h2 { font-size: 1.125rem; margin: 1.5rem 0 .75rem; }
+
+.kartu {
+    background: var(--putih);
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    padding: var(--spasi);
+    margin-bottom: .75rem;
+}
+
+.kartu h3 { margin: 0 0 .25rem; font-size: 1rem; }
+
+.kartu .meta {
+    font-size: .8125rem;
+    color: var(--teks-redup);
+    margin: 0 0 .5rem;
+}
+
+.grid {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .grid--angka { grid-template-columns: repeat(3, 1fr); }
+}
+
+.angka {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--hijau);
+    display: block;
+}
+
+.label-status {
+    display: inline-block;
+    font-size: .75rem;
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    background: var(--hijau-muda);
+    color: var(--hijau);
+}
+
+.label-status[data-status="in_progress"] { background: #fdf3d8; color: var(--kuning); }
+.label-status[data-status="waiting"]     { background: #eceff0; color: var(--teks-redup); }
+
+/* Tiga keadaan. Kelas-kelas ini yang dibahas di sesi 4. */
+.state {
+    padding: var(--spasi);
+    border-radius: var(--radius);
+    border: 1px dashed var(--garis);
+    background: var(--putih);
+    color: var(--teks-redup);
+    margin: 0;
+}
+
+.state--error {
+    border-color: var(--merah);
+    border-style: solid;
+    color: var(--merah);
+    background: #fdf1f0;
+}
+
+form { margin: 0; }
+
+label {
+    display: block;
+    font-size: .875rem;
+    font-weight: 500;
+    margin: .75rem 0 .25rem;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: .625rem;
+    font: inherit;
+    border: 1px solid var(--garis);
+    border-radius: var(--radius);
+    background: var(--putih);
+}
+
+input:focus, select:focus, button:focus {
+    outline: 2px solid var(--hijau);
+    outline-offset: 1px;
+}
+
+.galat-field {
+    display: block;
+    color: var(--merah);
+    font-size: .8125rem;
+    margin-top: .25rem;
+    min-height: 1rem;
+}
+
+button {
+    font: inherit;
+    font-weight: 500;
+    padding: .625rem 1rem;
+    margin-top: 1rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--hijau);
+    color: var(--putih);
+    cursor: pointer;
+}
+
+button[disabled] { opacity: .6; cursor: not-allowed; }
+
+button.sekunder { background: var(--hijau-muda); color: var(--hijau); }
+
+.pesan { margin-top: 1rem; }
+.pesan--ok    { color: var(--hijau); }
+.pesan--galat { color: var(--merah); }
+
+.catatan-ajar {
+    font-size: .8125rem;
+    color: var(--teks-redup);
+    border-left: 3px solid var(--garis);
+    padding-left: .75rem;
+    margin: 1.5rem 0 0;
+}
+
+footer.situs {
+    padding: var(--spasi);
+    font-size: .8125rem;
+    color: var(--teks-redup);
+    text-align: center;
+}

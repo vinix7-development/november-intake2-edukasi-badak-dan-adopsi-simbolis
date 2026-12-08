@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadakKita - Beranda</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="situs">
+    <h1>BadakKita</h1>
+    <p>Edukasi dan adopsi simbolis konservasi badak Indonesia</p>
+</header>
+
+<nav class="utama">
+    <a href="index.html" aria-current="page">Beranda</a>
+    <a href="edukasi.html">Edukasi</a>
+    <a href="relokasi.html">Relokasi</a>
+    <a href="adopsi.html">Adopsi</a>
+    <a href="checkout.html">Masuk &amp; Adopsi</a>
+    <a href="sertifikat.html">Verifikasi</a>
+</nav>
+
+<main>
+    <h2>Transparansi dana</h2>
+    <div id="transparansi" class="grid grid--angka"></div>
+
+    <h2>Dua spesies badak Indonesia</h2>
+    <div id="spesies" class="grid"></div>
+
+    <p class="catatan-ajar">
+        Semua angka di halaman ini datang dari <code>GET /api/v1/transparency</code> dan
+        <code>GET /api/v1/species</code>. Matikan container-nya, lalu muat ulang halaman ini
+        untuk melihat keadaan error.
+    </p>
+</main>
+
+<footer class="situs">Data demo bersifat ilustratif. Verifikasi dari sumber resmi sebelum publikasi.</footer>
+
+<script src="assets/api.js"></script>
+<script>
+async function muatTransparansi() {
+    var el = document.querySelector('#transparansi');
+    var ui = Api.state(el);
+    ui.loading('Memuat ringkasan dana...');
+
+    try {
+        var res = await Api.get('/transparency');
+        var d = res.data;
+
+        el.innerHTML = [
+            kartuAngka('Dana terkumpul', Api.rupiah(d.total_collected)),
+            kartuAngka('Adopter aktif', d.active_adopters),
+            kartuAngka('Sudah dialokasikan', d.allocation_percentage + '%')
+        ].join('');
+
+        var daftar = document.createElement('div');
+        daftar.className = 'kartu';
+
+        if (!d.allocations || !d.allocations.length) {
+            daftar.innerHTML = '<h3>Alokasi per program</h3><p class="meta">Belum ada alokasi dana.</p>';
+        } else {
+            daftar.innerHTML = '<h3>Alokasi per program</h3>' + d.allocations.map(function (a) {
+                return '<p class="meta">' + Api.escapeHtml(a.program) + ' &mdash; ' +
+                    Api.rupiah(a.amount) + ' (' + Api.escapeHtml(a.percentage) + '%)</p>';
+            }).join('');
+        }
+
+        el.parentNode.insertBefore(daftar, el.nextSibling);
+    } catch (err) {
+        ui.error(err);
+    }
+}
+
+function kartuAngka(label, nilai) {
+    return '<div class="kartu"><span class="angka">' + Api.escapeHtml(nilai) +
+        '</span><p class="meta">' + Api.escapeHtml(label) + '</p></div>';
+}
+
+async function muatSpesies() {
+    var el = document.querySelector('#spesies');
+    var ui = Api.state(el);
+    ui.loading();
+
+    try {
+        var res = await Api.get('/species');
+
+        if (!res.data || !res.data.length) {
+            return ui.empty('Belum ada data spesies.');
+        }
+
+        el.innerHTML = res.data.map(function (s) {
+            return '<article class="kartu">' +
+                '<h3>' + Api.escapeHtml(s.name) + '</h3>' +
+                '<p class="meta"><em>' + Api.escapeHtml(s.latin_name) + '</em> &middot; ' +
+                '<span class="label-status">' + Api.escapeHtml(s.iucn_status) + '</span></p>' +
+                '<p>' + Api.escapeHtml(s.traits || '') + '</p>' +
+                '<p class="meta">Habitat: ' + Api.escapeHtml(s.habitat || '-') + '</p>' +
+                '</article>';
+        }).join('');
+    } catch (err) {
+        ui.error(err);
+    }
+}
+
+muatTransparansi();
+muatSpesies();
+</script>
+</body>
+</html>

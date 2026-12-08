@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadakKita - Pusat Edukasi</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="situs">
+    <h1>BadakKita</h1>
+    <p>Edukasi dan adopsi simbolis konservasi badak Indonesia</p>
+</header>
+<nav class="utama">
+    <a href="index.html">Beranda</a>
+    <a href="edukasi.html" aria-current="page">Edukasi</a>
+    <a href="relokasi.html">Relokasi</a>
+    <a href="adopsi.html">Adopsi</a>
+    <a href="checkout.html">Masuk &amp; Adopsi</a>
+    <a href="sertifikat.html">Verifikasi</a>
+</nav>
+<main>
+    <h2>Pusat edukasi</h2>
+
+    <form id="filter" novalidate>
+        <label for="kategori">Kategori</label>
+        <select id="kategori">
+            <option value="">Semua kategori</option>
+            <option value="Species">Spesies</option>
+            <option value="Relocation">Relokasi</option>
+            <option value="Protection">Perlindungan</option>
+        </select>
+
+        <label for="cari">Cari judul atau isi</label>
+        <input id="cari" type="search" placeholder="misalnya: habitat">
+    </form>
+
+    <div id="daftar" style="margin-top:1rem"></div>
+    <div id="detail"></div>
+
+    <p class="catatan-ajar">
+        Filter dan pencarian dikirim sebagai query string ke
+        <code>GET /api/v1/articles?category=&amp;search=</code> &mdash; penyaringan
+        dikerjakan server, bukan disembunyikan pakai CSS di browser.
+    </p>
+</main>
+<footer class="situs">Data demo bersifat ilustratif.</footer>
+
+<script src="assets/api.js"></script>
+<script>
+var elDaftar = document.querySelector('#daftar');
+var elDetail = document.querySelector('#detail');
+var tungguKetik = null;
+
+async function muatArtikel() {
+    var ui = Api.state(elDaftar);
+    elDetail.innerHTML = '';
+    ui.loading('Memuat artikel...');
+
+    var params = new URLSearchParams();
+    var kategori = document.querySelector('#kategori').value;
+    var cari = document.querySelector('#cari').value.trim();
+
+    if (kategori) { params.set('category', kategori); }
+    if (cari) { params.set('search', cari); }
+
+    var query = params.toString();
+
+    try {
+        var res = await Api.get('/articles' + (query ? '?' + query : ''));
+
+        if (!res.data || !res.data.length) {
+            return ui.empty(cari || kategori
+                ? 'Tidak ada artikel yang cocok dengan filter itu.'
+                : 'Belum ada artikel yang diterbitkan.');
+        }
+
+        elDaftar.innerHTML = res.data.map(function (a) {
+            return '<article class="kartu">' +
+                '<h3>' + Api.escapeHtml(a.title) + '</h3>' +
+                '<p class="meta">' + Api.escapeHtml(a.category) + ' &middot; ' +
+                Api.tanggal(a.published_at) + '</p>' +
+                '<button class="sekunder" data-slug="' + Api.escapeHtml(a.slug) + '">Baca</button>' +
+                '</article>';
+        }).join('');
+    } catch (err) {
+        ui.error(err);
+    }
+}
+
+async function bukaArtikel(slug) {
+    var ui = Api.state(elDetail);
+    ui.loading('Memuat artikel...');
+
+    try {
+        var res = await Api.get('/articles/' + encodeURIComponent(slug));
+        var a = res.data;
+
+        elDetail.innerHTML = '<article class="kartu">' +
+            '<h3>' + Api.escapeHtml(a.title) + '</h3>' +
+            '<p class="meta">' + Api.escapeHtml(a.category) + ' &middot; ' +
+            Api.tanggal(a.published_at) + '</p>' +
+            '<p>' + Api.escapeHtml(a.body) + '</p>' +
+            '</article>';
+        elDetail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+        ui.error(err);
+    }
+}
+
+elDaftar.addEventListener('click', function (e) {
+    var tombol = e.target.closest('button[data-slug]');
+
+    if (tombol) { bukaArtikel(tombol.dataset.slug); }
+});
+
+document.querySelector('#kategori').addEventListener('change', muatArtikel);
+
+document.querySelector('#cari').addEventListener('input', function () {
+    // Jangan kirim request setiap ketikan.
+    clearTimeout(tungguKetik);
+    tungguKetik = setTimeout(muatArtikel, 400);
+});
+
+document.querySelector('#filter').addEventListener('submit', function (e) {
+    e.preventDefault();
+    muatArtikel();
+});
+
+muatArtikel();
+</script>
+</body>
+</html>

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BadakKita - Masuk &amp; Adopsi</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="situs">
+    <h1>BadakKita</h1>
+    <p>Edukasi dan adopsi simbolis konservasi badak Indonesia</p>
+</header>
+<nav class="utama">
+    <a href="index.html">Beranda</a>
+    <a href="edukasi.html">Edukasi</a>
+    <a href="relokasi.html">Relokasi</a>
+    <a href="adopsi.html">Adopsi</a>
+    <a href="checkout.html" aria-current="page">Masuk &amp; Adopsi</a>
+    <a href="sertifikat.html">Verifikasi</a>
+</nav>
+
+<main>
+    <section id="bagian-masuk" hidden>
+        <h2>Masuk</h2>
+        <form id="form-masuk" novalidate>
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" value="demo@badak.test" autocomplete="username">
+            <span class="galat-field" data-galat="email"></span>
+
+            <label for="password">Kata sandi</label>
+            <input id="password" name="password" type="password" value="demo1234" autocomplete="current-password">
+            <span class="galat-field" data-galat="password"></span>
+
+            <button type="submit">Masuk</button>
+        </form>
+        <p class="pesan" id="pesan-masuk"></p>
+        <p class="catatan-ajar">
+            Akun demo sudah disiapkan seeder: <code>demo@badak.test</code> /
+            <code>demo1234</code>. Token Sanctum yang dikembalikan disimpan di
+            localStorage, lalu dikirim sebagai header <code>Authorization: Bearer</code>.
+        </p>
+    </section>
+
+    <section id="bagian-adopsi" hidden>
+        <h2>Checkout adopsi</h2>
+        <p class="meta" id="info-akun"></p>
+
+        <form id="form-adopsi" novalidate>
+            <label for="rhino_id">Badak</label>
+            <select id="rhino_id" name="rhino_id"></select>
+            <span class="galat-field" data-galat="rhino_id"></span>
+
+            <label for="adoption_package_id">Paket</label>
+            <select id="adoption_package_id" name="adoption_package_id"></select>
+            <span class="galat-field" data-galat="adoption_package_id"></span>
+
+            <label for="terms">
+                <input id="terms" name="terms" type="checkbox" style="width:auto;margin-right:.5rem">
+                Saya paham adopsi ini bersifat simbolis
+            </label>
+            <span class="galat-field" data-galat="terms_accepted"></span>
+
+            <button type="submit" id="tombol-adopsi">Buat adopsi</button>
+            <button type="button" class="sekunder" id="tombol-keluar">Keluar</button>
+        </form>
+
+        <div id="hasil-adopsi" style="margin-top:1rem"></div>
+
+        <p class="catatan-ajar">
+            Kalau centang persetujuan dikosongkan, server menjawab <code>422</code>
+            berisi daftar galat per field. Pesan itulah yang ditempelkan di bawah
+            tiap input &mdash; bukan satu alert yang menyebut &ldquo;terjadi kesalahan&rdquo;.
+        </p>
+    </section>
+</main>
+<footer class="situs">Pembayaran hanya mode sandbox. Tidak ada transaksi uang sungguhan.</footer>
+
+<script src="assets/api.js"></script>
+<script>
+var params = new URLSearchParams(window.location.search);
+var elMasuk = document.querySelector('#bagian-masuk');
+var elAdopsi = document.querySelector('#bagian-adopsi');
+var elHasil = document.querySelector('#hasil-adopsi');
+
+function bersihkanGalat() {
+    document.querySelectorAll('[data-galat]').forEach(function (el) {
+        el.textContent = '';
+    });
+}
+
+/** Menempelkan galat 422 Laravel ke field masing-masing. */
+function tampilkanGalatValidasi(err) {
+    bersihkanGalat();
+
+    var terpasang = false;
+
+    Object.keys(err.errors || {}).forEach(function (field) {
+        var el = document.querySelector('[data-galat="' + field + '"]');
+
+        if (el) {
+            el.textContent = err.errors[field][0];
+            terpasang = true;
+        }
+    });
+
+    return terpasang;
+}
+
+async function tampilkanHalaman() {
+    if (!Api.isLoggedIn()) {
+        elMasuk.hidden = false;
+        elAdopsi.hidden = true;
+        return;
+    }
+
+    elMasuk.hidden = true;
+    elAdopsi.hidden = false;
+
+    var info = document.querySelector('#info-akun');
+    info.textContent = 'Memuat akun...';
+
+    try {
+        var me = await Api.get('/auth/me');
+        info.textContent = 'Masuk sebagai ' + me.data.name + ' (' + me.data.email + ')';
+    } catch (err) {
+        // Token kedaluwarsa atau dicabut -> kembali ke form masuk.
+        if (err.status === 401) {
+            Api.clearToken();
+            return tampilkanHalaman();
+        }
+
+        info.textContent = err.message;
+    }
+
+    await isiPilihan();
+}
+
+async function isiPilihan() {
+    var selBadak = document.querySelector('#rhino_id');
+    var selPaket = document.querySelector('#adoption_package_id');
+
+    selBadak.innerHTML = '<option>Memuat...</option>';
+    selPaket.innerHTML = '<option>Memuat...</option>';
+
+    try {
+        var badak = await Api.get('/rhinos');
+        var paket = await Api.get('/adoption-packages');
+
+        selBadak.innerHTML = (badak.data || []).map(function (b) {
+            return '<option value="' + b.id + '">' + Api.escapeHtml(b.name) + '</option>';
+        }).join('') || '<option value="">Tidak ada badak tersedia</option>';
+
+        selPaket.innerHTML = (paket.data || []).map(function (p) {
+            return '<option value="' + p.id + '">' + Api.escapeHtml(p.name) +
+                ' - ' + Api.rupiah(p.price) + '</option>';
+        }).join('') || '<option value="">Tidak ada paket aktif</option>';
+
+        // Pilihan dari halaman adopsi, kalau ada.
+        if (params.get('rhino')) { selBadak.value = params.get('rhino'); }
+        if (params.get('package')) { selPaket.value = params.get('package'); }
+    } catch (err) {
+        selBadak.innerHTML = '<option value="">Gagal memuat</option>';
+        selPaket.innerHTML = '<option value="">Gagal memuat</option>';
+        elHasil.innerHTML = '<p class="state state--error">' + Api.escapeHtml(err.message) + '</p>';
+    }
+}
+
+document.querySelector('#form-masuk').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    bersihkanGalat();
+
+    var pesan = document.querySelector('#pesan-masuk');
+    var tombol = e.target.querySelector('button[type="submit"]');
+
+    pesan.textContent = '';
+    pesan.className = 'pesan';
+    tombol.disabled = true;
+    tombol.textContent = 'Memproses...';
+
+    try {
+        var res = await Api.post('/auth/login', {
+            email: document.querySelector('#email').value,
+            password: document.querySelector('#password').value
+        });
+
+        Api.setToken(res.data.token);
+        await tampilkanHalaman();
+    } catch (err) {
+        if (err.status !== 422 || !tampilkanGalatValidasi(err)) {
+            pesan.textContent = err.message;
+            pesan.className = 'pesan pesan--galat';
+        }
+    } finally {
+        tombol.disabled = false;
+        tombol.textContent = 'Masuk';
+    }
+});
+
+document.querySelector('#form-adopsi').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    bersihkanGalat();
+
+    var tombol = document.querySelector('#tombol-adopsi');
+    tombol.disabled = true;
+    tombol.textContent = 'Mengirim...';
+    elHasil.innerHTML = '';
+
+    try {
+        var res = await Api.post('/adoptions', {
+            rhino_id: Number(document.querySelector('#rhino_id').value),
+            adoption_package_id: Number(document.querySelector('#adoption_package_id').value),
+            terms_accepted: document.querySelector('#terms').checked,
+            payment_method: 'sandbox'
+        });
+
+        tampilkanTagihan(res.data.transaction);
+    } catch (err) {
+        if (err.status !== 422 || !tampilkanGalatValidasi(err)) {
+            elHasil.innerHTML = '<p class="state state--error">' +
+                Api.escapeHtml(err.message) + '</p>';
+        }
+    } finally {
+        tombol.disabled = false;
+        tombol.textContent = 'Buat adopsi';
+    }
+});
+
+function tampilkanTagihan(transaksi) {
+    elHasil.innerHTML = '<article class="kartu">' +
+        '<h3>Adopsi dibuat, menunggu pembayaran</h3>' +
+        '<p class="meta">Kode transaksi ' + Api.escapeHtml(transaksi.code) +
+        ' &middot; ' + Api.rupiah(transaksi.amount) + '</p>' +
+        '<button data-bayar="succeeded" data-kode="' + Api.escapeHtml(transaksi.code) + '">Bayar (sandbox)</button> ' +
+        '<button class="sekunder" data-bayar="failed" data-kode="' + Api.escapeHtml(transaksi.code) + '">Gagalkan pembayaran</button>' +
+        '</article>';
+}
+
+elHasil.addEventListener('click', async function (e) {
+    var tombol = e.target.closest('button[data-bayar]');
+
+    if (!tombol) { return; }
+
+    var status = tombol.dataset.bayar;
+    var kode = tombol.dataset.kode;
+
+    elHasil.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+
+    try {
+        var res = await Api.post('/payments/sandbox/' + encodeURIComponent(kode), { status: status });
+        var transaksi = res.data;
+        var sertifikat = transaksi.adoption && transaksi.adoption.certificate;
+
+        if (status === 'failed' || !sertifikat) {
+            elHasil.innerHTML = '<p class="state state--empty">' +
+                'Pembayaran ditandai <strong>' + Api.escapeHtml(transaksi.status) +
+                '</strong>. Tidak ada sertifikat yang diterbitkan.</p>';
+            return;
+        }
+
+        elHasil.innerHTML = '<article class="kartu">' +
+            '<h3>Pembayaran berhasil</h3>' +
+            '<p>Nomor sertifikat <strong>' + Api.escapeHtml(sertifikat.number) + '</strong></p>' +
+            '<p class="meta">Atas nama ' + Api.escapeHtml(sertifikat.name_on_certificate) + '</p>' +
+            '<p><a href="sertifikat.html">Verifikasi sertifikat ini</a></p>' +
+            '</article>';
+    } catch (err) {
+        elHasil.innerHTML = '<p class="state state--error">' + Api.escapeHtml(err.message) + '</p>';
+    }
+});
+
+document.querySelector('#tombol-keluar').addEventListener('click', async function () {
+    try {
+        await Api.post('/auth/logout');
+    } catch (err) {
+        /* token mungkin sudah tidak sah; tetap bersihkan di sisi klien */
+    }
+
+    Api.clearToken();
+    elHasil.innerHTML = '';
+    await tampilkanHalaman();
+});
+
+tampilkanHalaman();
+</script>
+</body>
+</html>
